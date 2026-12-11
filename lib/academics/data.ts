@@ -13,7 +13,12 @@ type SubjectInput = z.infer<typeof subjectSchema>;
 type AssignmentInput = z.infer<typeof assignmentSchema>;
 type TimetableInput = z.infer<typeof timetableSchema>;
 
-export class AcademicError extends Error {}
+export class AcademicError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = "AcademicError";
+  }
+}
 
 function fail(error: { message: string; code?: string } | null) {
   if (!error) return;
