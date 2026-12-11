@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import test from "node:test";
-import { academicYearSchema, termSchema, timetableSchema } from "../../lib/academics/schemas";
+import { academicYearSchema, assignmentSchema, termSchema, timetableSchema } from "../../lib/academics/schemas";
 
 const ids = { year: "11111111-1111-4111-8111-111111111111", assignment: "22222222-2222-4222-8222-222222222222" };
 
@@ -9,6 +9,10 @@ test("academic forms reject reversed dates and timetable time ranges", () => {
   assert.equal(academicYearSchema.safeParse({ name: "2026", startsOn: "2026-12-01", endsOn: "2026-01-01", status: "planned" }).success, false);
   assert.equal(termSchema.safeParse({ academicYearId: ids.year, name: "Term 1", startsOn: "2026-08-01", endsOn: "2026-08-01", status: "planned" }).success, false);
   assert.equal(timetableSchema.safeParse({ academicYearId: ids.year, assignmentId: ids.assignment, dayOfWeek: 1, startTime: "11:00", endTime: "09:00", room: "A1" }).success, false);
+});
+
+test("academic setup accepts PostgreSQL-compatible legacy UUIDs", () => {
+  assert.equal(assignmentSchema.safeParse({ teacherId: "10000000-0000-0000-0000-000000000001", subjectId: "30000000-0000-0000-0000-000000000001", sectionId: "20000000-0000-0000-0000-000000000001", academicYearId: "90000000-0000-0000-0000-000000000001" }).success, true);
 });
 
 test("academic migration protects terms, assignments, timetable conflicts, and role scope", async () => {

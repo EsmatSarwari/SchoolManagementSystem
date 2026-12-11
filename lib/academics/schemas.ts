@@ -1,6 +1,9 @@
 import { z } from "zod";
 
-const id = z.uuid();
+// PostgreSQL accepts RFC 4122-shaped UUIDs whose version nibble is 0. Existing
+// imported academic records use that valid shape, while z.uuid() rejects it.
+export const academicIdSchema = z.string().regex(/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i, "Choose a valid record.");
+const id = academicIdSchema;
 const dateRange = <T extends z.ZodObject<{ startsOn: z.ZodString; endsOn: z.ZodString }>>(schema: T) => schema.refine((value) => value.endsOn > value.startsOn, { path: ["endsOn"], message: "End date must be after the start date." });
 
 export const academicYearSchema = dateRange(z.object({ name: z.string().trim().min(1, "Academic year name is required.").max(100), startsOn: z.string().date(), endsOn: z.string().date(), status: z.enum(["planned", "current", "archived"]) }));

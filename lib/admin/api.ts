@@ -1,6 +1,7 @@
 import "server-only";
 
 import { NextResponse } from "next/server";
+import { ZodError } from "zod";
 import { getCurrentProfile } from "@/lib/auth/profile";
 import { logError } from "@/lib/error-logger";
 
@@ -13,5 +14,11 @@ export async function requireAdminApi() {
 
 export function apiError(error: unknown) {
   logError(error, { operation: "admin-api" });
+  if (error instanceof ZodError) {
+    return NextResponse.json({ error: error.issues[0]?.message ?? "Check the form and try again." }, { status: 400 });
+  }
+  if (error instanceof Error && error.name === "AcademicError") {
+    return NextResponse.json({ error: error.message }, { status: 400 });
+  }
   return NextResponse.json({ error: "The request could not be completed." }, { status: 400 });
 }

@@ -2,6 +2,7 @@ import "server-only";
 
 import { requireRole } from "@/lib/auth/guards";
 import { createClient } from "@/lib/supabase/server";
+import { createAdminClient } from "@/lib/supabase/admin";
 import type { z } from "zod";
 import type { academicYearSchema, assignmentSchema, subjectSchema, termSchema, timetableSchema } from "@/lib/academics/schemas";
 import type { AcademicSetup, AcademicYear, EnrollmentReview, SectionOption, Subject, TeacherAssignment, TeacherOption, Term, TimetableEntry } from "@/lib/academics/types";
@@ -27,7 +28,23 @@ const displayName = (row: { first_name: string; last_name: string }) => `${row.f
 function mapYear(row: { id: string; name: string; starts_on: string; ends_on: string; status: string }): AcademicYear { return { id: row.id, name: row.name, startsOn: row.starts_on, endsOn: row.ends_on, status: row.status as AcademicYear["status"] }; }
 function mapSubject(row: { id: string; code: string; name: string; description: string | null; is_active: boolean }): Subject { return { id: row.id, code: row.code, name: row.name, description: row.description, isActive: row.is_active }; }
 
-async function adminClient() { await requireRole("admin"); return createClient(); }
+// Mutations are authorized by the current signed-in admin before using the
+// server-only client. This avoids an RLS-filtered mutation reporting success
+// with zero affected rows while keeping the service key out of the browser.
+async function adminClient() { await requireRole("admin"); return createAdminClient(); }
+
+async function dependencyCount(table: string, column: string, id: string) {
+  const supabase = await adminClient();
+  const { count, error } = await supabase.from(table).select("id", { count: "exact", head: true }).eq(column, id);
+  fail(error);
+  return count ?? 0;
+}
+
+async function preventDeletion(id: string, dependencies: Array<{ table: string; column: string; label: string }>, noun: string) {
+  const counts = await Promise.all(dependencies.map(async (dependency) => ({ ...dependency, count: await dependencyCount(dependency.table, dependency.column, id) })));
+  const usedBy = counts.filter((dependency) => dependency.count > 0).map((dependency) => `${dependency.count} ${dependency.label}`);
+  if (usedBy.length) throw new AcademicError(`This ${noun} is still used by ${usedBy.join(", ")}. Keep the historical record or remove/reassign those records first.`);
+}
 
 export async function getAcademicSetup(): Promise<AcademicSetup> {
   const supabase = await adminClient();
@@ -61,18 +78,19 @@ function mapTimetable(rows: Record<string, unknown>[]): TimetableEntry[] {
 
 export async function createAcademicYear(values: YearInput) { const supabase = await adminClient(); const { error } = await supabase.from("academic_years").insert({ name: values.name, starts_on: values.startsOn, ends_on: values.endsOn, status: values.status }); fail(error); }
 export async function updateAcademicYear(id: string, values: YearInput) { const supabase = await adminClient(); const { error } = await supabase.from("academic_years").update({ name: values.name, starts_on: values.startsOn, ends_on: values.endsOn, status: values.status }).eq("id", id); fail(error); }
-export async function deleteAcademicYear(id: string) { const supabase = await adminClient(); const { error } = await supabase.from("academic_years").delete().eq("id", id); fail(error); }
+export async function deleteAcademicYear(id: string) { await preventDeletion(id, [{ table: "terms", column: "academic_year_id", label: "term(s)" }, { table: "teacher_assignments", column: "academic_year_id", label: "teacher assignment(s)" }, { table: "student_enrollments", column: "academic_year_id", label: "student enrollment(s)" }, { table: "timetable_entries", column: "academic_year_id", label: "timetable lesson(s)" }, { table: "attendance_records", column: "academic_year_id", label: "attendance record(s)" }, { table: "fee_types", column: "academic_year_id", label: "fee type(s)" }, { table: "fee_records", column: "academic_year_id", label: "fee record(s)" }, { table: "announcement_academic_year_audiences", column: "academic_year_id", label: "announcement audience(s)" }], "academic year"); const supabase = await adminClient(); const { data, error } = await supabase.from("academic_years").delete().eq("id", id).select("id"); fail(error); if (!data?.length) throw new AcademicError("The academic year was not found."); }
 export async function createTerm(values: TermInput) { const supabase = await adminClient(); const { error } = await supabase.from("terms").insert({ academic_year_id: values.academicYearId, name: values.name, starts_on: values.startsOn, ends_on: values.endsOn, status: values.status }); fail(error); }
 export async function updateTerm(id: string, values: TermInput) { const supabase = await adminClient(); const { error } = await supabase.from("terms").update({ academic_year_id: values.academicYearId, name: values.name, starts_on: values.startsOn, ends_on: values.endsOn, status: values.status }).eq("id", id); fail(error); }
 export async function deleteTerm(id: string) { const supabase = await adminClient(); const { error } = await supabase.from("terms").delete().eq("id", id); fail(error); }
 export async function createSubject(values: SubjectInput) { const supabase = await adminClient(); const { error } = await supabase.from("subjects").insert({ code: values.code, name: values.name, description: values.description, is_active: values.isActive }); fail(error); }
 export async function updateSubject(id: string, values: SubjectInput) { const supabase = await adminClient(); const { error } = await supabase.from("subjects").update({ code: values.code, name: values.name, description: values.description, is_active: values.isActive }).eq("id", id); fail(error); }
-export async function deleteSubject(id: string) { const supabase = await adminClient(); const { error } = await supabase.from("subjects").delete().eq("id", id); fail(error); }
+export async function deleteSubject(id: string) { await preventDeletion(id, [{ table: "teacher_assignments", column: "subject_id", label: "teacher assignment(s)" }, { table: "exam_subjects", column: "subject_id", label: "exam subject(s)" }], "subject"); const supabase = await adminClient(); const { data, error } = await supabase.from("subjects").delete().eq("id", id).select("id"); fail(error); if (!data?.length) throw new AcademicError("The subject was not found."); }
 export async function createAssignment(values: AssignmentInput) { const supabase = await adminClient(); const { error } = await supabase.from("teacher_assignments").insert({ teacher_id: values.teacherId, subject_id: values.subjectId, section_id: values.sectionId, academic_year_id: values.academicYearId }); fail(error); }
-export async function deleteAssignment(id: string) { const supabase = await adminClient(); const { error } = await supabase.from("teacher_assignments").delete().eq("id", id); fail(error); }
+export async function updateAssignment(id: string, values: AssignmentInput) { const lessons = await dependencyCount("timetable_entries", "teacher_assignment_id", id); if (lessons) throw new AcademicError(`This assignment has ${lessons} scheduled lesson(s). Edit or remove those lessons before changing the assignment.`); const supabase = await adminClient(); const { data, error } = await supabase.from("teacher_assignments").update({ teacher_id: values.teacherId, subject_id: values.subjectId, section_id: values.sectionId, academic_year_id: values.academicYearId }).eq("id", id).select("id"); fail(error); if (!data?.length) throw new AcademicError("The teacher assignment was not found."); }
+export async function deleteAssignment(id: string) { await preventDeletion(id, [{ table: "timetable_entries", column: "teacher_assignment_id", label: "timetable lesson(s)" }], "teacher assignment"); const supabase = await adminClient(); const { data, error } = await supabase.from("teacher_assignments").delete().eq("id", id).select("id"); fail(error); if (!data?.length) throw new AcademicError("The teacher assignment was not found."); }
 export async function createTimetableEntry(values: TimetableInput) { const supabase = await adminClient(); const { data: assignment, error: assignmentError } = await supabase.from("teacher_assignments").select("teacher_id, section_id, academic_year_id").eq("id", values.assignmentId).single(); fail(assignmentError); if (!assignment) throw new AcademicError("Choose a valid teacher assignment."); if (assignment.academic_year_id !== values.academicYearId) throw new AcademicError("Choose an assignment from the selected academic year."); const { error } = await supabase.from("timetable_entries").insert({ academic_year_id: values.academicYearId, teacher_assignment_id: values.assignmentId, teacher_id: assignment.teacher_id, section_id: assignment.section_id, day_of_week: values.dayOfWeek, start_time: values.startTime, end_time: values.endTime, room: values.room }); fail(error); }
 export async function updateTimetableEntry(id: string, values: TimetableInput) { const supabase = await adminClient(); const { data: assignment, error: assignmentError } = await supabase.from("teacher_assignments").select("teacher_id, section_id, academic_year_id").eq("id", values.assignmentId).single(); fail(assignmentError); if (!assignment) throw new AcademicError("Choose a valid teacher assignment."); if (assignment.academic_year_id !== values.academicYearId) throw new AcademicError("Choose an assignment from the selected academic year."); const { error } = await supabase.from("timetable_entries").update({ academic_year_id: values.academicYearId, teacher_assignment_id: values.assignmentId, teacher_id: assignment.teacher_id, section_id: assignment.section_id, day_of_week: values.dayOfWeek, start_time: values.startTime, end_time: values.endTime, room: values.room }).eq("id", id); fail(error); }
-export async function deleteTimetableEntry(id: string) { const supabase = await adminClient(); const { error } = await supabase.from("timetable_entries").delete().eq("id", id); fail(error); }
+export async function deleteTimetableEntry(id: string) { const supabase = await adminClient(); const { data, error } = await supabase.from("timetable_entries").delete().eq("id", id).select("id"); fail(error); if (!data?.length) throw new AcademicError("The timetable lesson was not found."); }
 
 async function currentTimetableForStudent(studentId: string) {
   const supabase = await createClient();
