@@ -19,12 +19,13 @@ const safeMessages = [
   "A fee record with payments cannot be reassigned",
   "Payment amount must be greater than zero",
   "Fee payments cannot exceed the amount due",
+  "This fee type is already used by fee records and cannot be deleted.",
   "A record with that reference already exists.",
 ];
 
 export function feeApiError(cause: unknown) {
   logError(cause, { operation: "fee-api" });
-  if (cause instanceof ZodError) return NextResponse.json({ error: "Please check the required fee details and try again." }, { status: 400 });
+  if (cause instanceof ZodError) return NextResponse.json({ error: cause.issues[0]?.message ?? "Please check the fee details and try again." }, { status: 400 });
   const message = cause instanceof Error ? cause.message : "";
   return NextResponse.json({ error: safeMessages.includes(message) ? message : "The fee request could not be completed." }, { status: 400 });
 }

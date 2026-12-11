@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs";
 import test from "node:test";
 import { calculateFeeStatus } from "../../lib/fees/calculations";
 import { formatAfghani } from "../../lib/fees/money";
+import { feeIdSchema, feePaymentSchema, feeRecordSchema } from "../../lib/fees/schemas";
 
 test("fee amounts use Afghan afghani rather than dollars", () => {
   assert.equal(formatAfghani(2500), "2,500 AFN");
@@ -14,6 +15,13 @@ test("fee status handles unpaid, partial, paid, and overdue balances", () => {
   assert.equal(calculateFeeStatus(100, 40, "2026-08-10", "2026-08-03"), "partially_paid");
   assert.equal(calculateFeeStatus(100, 100, "2026-01-01", "2026-08-03"), "paid");
   assert.equal(calculateFeeStatus(100, 0, "2026-01-01", "2026-08-03"), "overdue");
+});
+test("fee forms accept PostgreSQL-compatible legacy UUIDs and generate a receipt", () => {
+  const legacyId = "a1000000-0000-0000-0000-000000000001";
+  assert.equal(feeIdSchema.safeParse(legacyId).success, true);
+  assert.equal(feeRecordSchema.safeParse({ studentId: legacyId, feeTypeId: legacyId, academicYearId: legacyId, termId: "", amountDue: "2500", dueDate: "2026-12-11", notes: "" }).success, true);
+  const payment = feePaymentSchema.parse({ feeRecordId: legacyId, amount: "100", paidOn: "2026-12-11", paymentMethod: "cash", notes: "" });
+  assert.match(payment.receiptNumber, /^PAY-[0-9a-f-]{36}$/);
 });
 test("database payment workflow prevents overpayment and requires administrators", () => {
   const migration = readFileSync("supabase/migrations/20260803001000_complete_fee_management_and_reports.sql", "utf8");
