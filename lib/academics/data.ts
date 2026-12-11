@@ -38,15 +38,17 @@ function mapSubject(row: { id: string; code: string; name: string; description: 
 // with zero affected rows while keeping the service key out of the browser.
 async function adminClient() { await requireRole("admin"); return createAdminClient(); }
 
-async function dependencyCount(table: string, column: string, id: string) {
+type Dependency = { table: string; column: string; label: string; selectColumn?: string };
+
+async function dependencyCount(table: string, column: string, id: string, selectColumn = "id") {
   const supabase = await adminClient();
-  const { count, error } = await supabase.from(table).select("id", { count: "exact", head: true }).eq(column, id);
+  const { count, error } = await supabase.from(table).select(selectColumn, { count: "exact", head: true }).eq(column, id);
   fail(error);
   return count ?? 0;
 }
 
-async function preventDeletion(id: string, dependencies: Array<{ table: string; column: string; label: string }>, noun: string) {
-  const counts = await Promise.all(dependencies.map(async (dependency) => ({ ...dependency, count: await dependencyCount(dependency.table, dependency.column, id) })));
+async function preventDeletion(id: string, dependencies: Dependency[], noun: string) {
+  const counts = await Promise.all(dependencies.map(async (dependency) => ({ ...dependency, count: await dependencyCount(dependency.table, dependency.column, id, dependency.selectColumn) })));
   const usedBy = counts.filter((dependency) => dependency.count > 0).map((dependency) => `${dependency.count} ${dependency.label}`);
   if (usedBy.length) throw new AcademicError(`This ${noun} is still used by ${usedBy.join(", ")}. Keep the historical record or remove/reassign those records first.`);
 }
@@ -83,7 +85,7 @@ function mapTimetable(rows: Record<string, unknown>[]): TimetableEntry[] {
 
 export async function createAcademicYear(values: YearInput) { const supabase = await adminClient(); const { error } = await supabase.from("academic_years").insert({ name: values.name, starts_on: values.startsOn, ends_on: values.endsOn, status: values.status }); fail(error); }
 export async function updateAcademicYear(id: string, values: YearInput) { const supabase = await adminClient(); const { error } = await supabase.from("academic_years").update({ name: values.name, starts_on: values.startsOn, ends_on: values.endsOn, status: values.status }).eq("id", id); fail(error); }
-export async function deleteAcademicYear(id: string) { await preventDeletion(id, [{ table: "terms", column: "academic_year_id", label: "term(s)" }, { table: "teacher_assignments", column: "academic_year_id", label: "teacher assignment(s)" }, { table: "student_enrollments", column: "academic_year_id", label: "student enrollment(s)" }, { table: "timetable_entries", column: "academic_year_id", label: "timetable lesson(s)" }, { table: "attendance_records", column: "academic_year_id", label: "attendance record(s)" }, { table: "fee_types", column: "academic_year_id", label: "fee type(s)" }, { table: "fee_records", column: "academic_year_id", label: "fee record(s)" }, { table: "announcement_academic_year_audiences", column: "academic_year_id", label: "announcement audience(s)" }], "academic year"); const supabase = await adminClient(); const { data, error } = await supabase.from("academic_years").delete().eq("id", id).select("id"); fail(error); if (!data?.length) throw new AcademicError("The academic year was not found."); }
+export async function deleteAcademicYear(id: string) { await preventDeletion(id, [{ table: "terms", column: "academic_year_id", label: "term(s)" }, { table: "teacher_assignments", column: "academic_year_id", label: "teacher assignment(s)" }, { table: "student_enrollments", column: "academic_year_id", label: "student enrollment(s)" }, { table: "timetable_entries", column: "academic_year_id", label: "timetable lesson(s)" }, { table: "attendance_records", column: "academic_year_id", label: "attendance record(s)" }, { table: "fee_types", column: "academic_year_id", label: "fee type(s)" }, { table: "fee_records", column: "academic_year_id", label: "fee record(s)" }, { table: "announcement_academic_year_audiences", column: "academic_year_id", selectColumn: "academic_year_id", label: "announcement audience(s)" }], "academic year"); const supabase = await adminClient(); const { data, error } = await supabase.from("academic_years").delete().eq("id", id).select("id"); fail(error); if (!data?.length) throw new AcademicError("The academic year was not found."); }
 export async function createTerm(values: TermInput) { const supabase = await adminClient(); const { error } = await supabase.from("terms").insert({ academic_year_id: values.academicYearId, name: values.name, starts_on: values.startsOn, ends_on: values.endsOn, status: values.status }); fail(error); }
 export async function updateTerm(id: string, values: TermInput) { const supabase = await adminClient(); const { error } = await supabase.from("terms").update({ academic_year_id: values.academicYearId, name: values.name, starts_on: values.startsOn, ends_on: values.endsOn, status: values.status }).eq("id", id); fail(error); }
 export async function deleteTerm(id: string) { const supabase = await adminClient(); const { error } = await supabase.from("terms").delete().eq("id", id); fail(error); }
