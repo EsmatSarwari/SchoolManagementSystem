@@ -164,6 +164,10 @@ Create one active academic year with valid start/end dates, then its terms, clas
 
 Create staff/student records first. Link a Supabase Auth account only when portal access is needed and choose the appropriate fixed role. A parent account must be linked to the correct child by an administrator. Deactivate records instead of deleting historical academic or financial evidence.
 
+## Delete a student or teacher record
+
+On **Admin → Students** or **Admin → Teachers**, use the trash icon in that person's row and confirm the deletion. Deletion permanently removes a newly created record and, for a student, its enrollment and unlinked guardian contact. The system refuses deletion when the person has a login account or protected history: student attendance, grades, or fees; and teacher assignments or timetable entries. In those cases, use the status control to deactivate the record instead.
+
 ## Exams, results, and report cards
 
 This feature is intentionally unavailable right now: its navigation entries and dashboard links are removed, its page files are stored as `page.disabled.tsx` so Next.js cannot create the old routes, and its APIs return no usable feature. The code and database schema are preserved. To restore it later, rename each preserved `page.disabled.tsx` file to `page.tsx` and set `resultsFeatureEnabled` to `true` in `lib/features/results.ts`, then run the normal checks before publishing it to users.

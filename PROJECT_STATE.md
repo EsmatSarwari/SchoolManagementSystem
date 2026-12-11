@@ -21,6 +21,8 @@ Source release candidate complete. **Do not deploy to production yet.** Release 
 
 ## Latest important changes
 
+- Admin record deletion: Students and teachers now have a confirmation-protected Delete action in their respective admin tables. A forward-only migration adds administrator-only deletion workflows. They remove records created in error while retaining security and history: student deletion is blocked for login accounts and attendance, grade, or fee history; teacher deletion is blocked for login accounts, assignments, or timetable history. The interface directs administrators to deactivate protected records instead.
+
 - Attendance reports repair: Admin → Reports now displays the current Kabul school day&apos;s attendance totals (marked, present, absent, late, and rate) and the first ten matching student records. The existing attendance page remains the place for filtering and corrections.
 
 - Announcement workflow repair: class, section, and academic-year audience selections now accept PostgreSQL-compatible legacy UUIDs used by the existing database and demo seed. Role selections validate against the four fixed roles rather than UUIDs. The announcement form now presents readable role names and tells users how to make a multiple selection. This is an application validation repair; it needs no database migration.
@@ -64,7 +66,9 @@ Excluded features remain excluded: online payments, library, transport, hostel, 
 - Live status: unverified. Apply all 14 migrations only in timestamp order; never edit an applied migration.
 - pgTAP gates: `supabase/tests/database_foundation.test.sql` and `supabase/tests/production_hardening.test.sql`; execution requires a linked disposable Supabase database.
 
-## Test status, latest 2026-11-08
+## Test status, latest 2026-12-11
+
+- Admin record deletion checks on 2026-12-11: `npm run lint`, `npm run typecheck`, and `git diff --check` passed. `npm run test` could not start because the host Node runtime returned `ENOMEM` from `uv_os_get_passwd`. `npm run build` could not fetch the existing Google-hosted Geist fonts in this network-restricted environment. Migration application and browser role-workflow checks remain pending in a disposable Supabase project.
 
 - Announcement workflow repair checks on 2026-11-08: `npm run lint`, `npm run typecheck`, and `git diff --check` passed. `npm run test` could not start because the host Node runtime returned `ENOMEM` from `uv_os_get_passwd`. `npm run build` reached the production build but could not fetch the existing Google-hosted Geist fonts in this network-restricted environment. Browser role-workflow checks remain pending a disposable Supabase project.
 
