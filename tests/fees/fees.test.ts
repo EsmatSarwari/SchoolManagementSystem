@@ -37,6 +37,17 @@ test("fee types use the protected administrator workflow instead of direct write
   assert.match(migration, /Only administrators can manage fee types/);
   assert.match(source, /rpc\("save_fee_type"/);
 });
+test("fee record deletion is admin-only and preserves payment history", () => {
+  const source = readFileSync("lib/fees/data.ts", "utf8");
+  const route = readFileSync("app/api/admin/fees/records/[id]/route.ts", "utf8");
+  const table = readFileSync("components/fees/fee-list.tsx", "utf8");
+  assert.match(source, /deleteFeeRecord\(id: string\).*requireRole\("admin"\)/);
+  assert.match(source, /fee_payments\(id\)/);
+  assert.match(source, /Fee records with payments cannot be deleted/);
+  assert.match(route, /requireAdminApi\(\)/);
+  assert.match(table, /Actions/);
+  assert.match(table, /Delete/);
+});
 test("student and parent fee reads remain scoped through protected helpers", () => {
   const source = readFileSync("lib/fees/data.ts", "utf8");
   assert.match(source, /requireRole\("student"\)/);

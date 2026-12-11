@@ -20,6 +20,7 @@ const safeMessages = [
   "Payment amount must be greater than zero",
   "Fee payments cannot exceed the amount due",
   "This fee type is already used by fee records and cannot be deleted.",
+  "Fee records with payments cannot be deleted. Keep the financial history or correct it through an approved reversal.",
   "A record with that reference already exists.",
 ];
 
