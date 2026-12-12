@@ -14,7 +14,7 @@ type SectionInput = z.infer<typeof sectionFormSchema>;
 type ListOptions = { page: number; pageSize: number; query?: string; status?: string; sectionId?: string; academicYearId?: string };
 
 export class AdminRecordError extends Error {
-  constructor(message: string, public readonly code?: string) { super(message); }
+  constructor(message: string, public readonly code?: string) { super(message); this.name = "AdminRecordError"; }
 }
 
 function unwrapError(error: { message: string; code?: string } | null) {
@@ -22,6 +22,7 @@ function unwrapError(error: { message: string; code?: string } | null) {
   if (error.code === "23505") throw new AdminRecordError("A record with that unique number or assignment already exists.", error.code);
   if (error.code === "23503") throw new AdminRecordError("This record is still in use and cannot be removed.", error.code);
   if (error.code === "P0001") throw new AdminRecordError(error.message, error.code);
+  if (error.code === "PGRST202" || error.code === "42883") throw new AdminRecordError("The deletion database update is not installed yet. Apply the latest Supabase migrations, then try again.", error.code);
   throw new AdminRecordError("The record could not be saved.", error.code);
 }
 

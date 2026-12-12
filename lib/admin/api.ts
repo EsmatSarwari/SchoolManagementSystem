@@ -20,5 +20,8 @@ export function apiError(error: unknown) {
   if (error instanceof Error && error.name === "AcademicError") {
     return NextResponse.json({ error: error.message }, { status: 400 });
   }
+  if (error instanceof Error && error.name === "AdminRecordError") {
+    return NextResponse.json({ error: error.message }, { status: 400 });
+  }
   return NextResponse.json({ error: "The request could not be completed." }, { status: 400 });
 }
