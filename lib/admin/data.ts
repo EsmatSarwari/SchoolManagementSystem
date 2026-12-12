@@ -22,7 +22,6 @@ function unwrapError(error: { message: string; code?: string } | null) {
   if (error.code === "23505") throw new AdminRecordError("A record with that unique number or assignment already exists.", error.code);
   if (error.code === "23503") throw new AdminRecordError("This record is still in use and cannot be removed.", error.code);
   if (error.code === "P0001") throw new AdminRecordError(error.message, error.code);
-  if (error.code === "PGRST202" || error.code === "42883") throw new AdminRecordError("The deletion database update is not installed yet. Apply the latest Supabase migrations, then try again.", error.code);
   throw new AdminRecordError("The record could not be saved.", error.code);
 }
 
@@ -140,12 +139,6 @@ export async function changeStudentStatus(id: string, status: StudentListItem["s
   unwrapError(error);
 }
 
-export async function deleteStudent(id: string) {
-  const supabase = await adminClient();
-  const { error } = await supabase.rpc("delete_student_record", { requested_student_id: id });
-  unwrapError(error);
-}
-
 export async function listTeachers(options: ListOptions): Promise<PaginatedResult<TeacherListItem>> {
   const supabase = await adminClient();
   const from = (options.page - 1) * options.pageSize;
@@ -174,12 +167,6 @@ export async function createTeacher(values: TeacherInput) {
 export async function updateTeacher(id: string, values: TeacherInput) {
   const supabase = await adminClient();
   const { error } = await supabase.from("teachers").update({ employee_number: values.employeeNumber, first_name: values.firstName, last_name: values.lastName, phone: values.phone, email: values.email, qualification: values.qualification, employment_started_on: values.employmentStartedOn, employment_ended_on: values.employmentEndedOn, status: values.status }).eq("id", id);
-  unwrapError(error);
-}
-
-export async function deleteTeacher(id: string) {
-  const supabase = await adminClient();
-  const { error } = await supabase.rpc("delete_teacher_record", { requested_teacher_id: id });
   unwrapError(error);
 }
 
