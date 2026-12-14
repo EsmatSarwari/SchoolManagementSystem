@@ -38,4 +38,8 @@ test("announcement deletion is permanently scoped and refreshes announcement das
   assert.match(management, /Delete announcement/);
   assert.match(management, /permanently deletes the announcement/);
   assert.match(management, /<Trash2 className="size-4" \/>Delete/);
+  const data = await readFile(new URL("../../lib/announcements/data.ts", import.meta.url), "utf8");
+  assert.match(data, /rpcError\.code !== "PGRST202"/);
+  assert.match(data, /createAdminClient\(\)/);
+  assert.match(data, /announcement\.author_id !== profile\.id/);
 });
