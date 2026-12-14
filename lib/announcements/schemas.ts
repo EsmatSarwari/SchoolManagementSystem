@@ -6,6 +6,8 @@ import { z } from "zod";
 const recordId = z.string().regex(/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i, "Choose a valid audience target.");
 const role = z.enum(["admin", "teacher", "student", "parent"]);
 
+export const announcementIdSchema = recordId;
+
 export const announcementSchema = z.object({
   title: z.string().trim().min(1).max(180),
   body: z.string().trim().min(1).max(10000),

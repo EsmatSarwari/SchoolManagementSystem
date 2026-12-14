@@ -2,12 +2,13 @@
 
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Pencil, Plus } from "lucide-react";
+import { Pencil, Plus, Trash2 } from "lucide-react";
 import { useState } from "react";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
 import { RecordDialog } from "@/components/admin/record-dialog";
 import { AnnouncementList } from "@/components/announcements/announcement-list";
+import { ConfirmationDialog } from "@/components/shared/confirmation-dialog";
 import { FormField } from "@/components/shared/form-field";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -82,8 +83,13 @@ export function AnnouncementManagement({ initialData }: { initialData: Announcem
     onSuccess: () => { toast.success("Announcement saved."); setItem(undefined); cache.invalidateQueries({ queryKey: ["announcement-setup"] }); },
     onError: (error) => toast.error(error.message),
   });
+  const remove = useMutation({
+    mutationFn: (id: string) => requestJson(`/api/announcements?id=${encodeURIComponent(id)}`, { method: "DELETE" }),
+    onSuccess: () => { toast.success("Announcement permanently deleted."); cache.invalidateQueries({ queryKey: ["announcement-setup"] }); },
+    onError: (error) => toast.error(error.message),
+  });
   const setup = query.data;
   if (!setup) return null;
 
-  return <section className="space-y-5"><div className="flex justify-end"><Button onClick={() => setItem(null)}><Plus className="size-4" />Create announcement</Button></div><div className="space-y-3">{setup.announcements.map((announcement) => <div key={announcement.id} className="flex items-start gap-2"><div className="min-w-0 flex-1"><AnnouncementList announcements={[announcement]} /></div><Button size="sm" variant="ghost" aria-label="Edit announcement" onClick={() => setItem(announcement)}><Pencil className="size-4" /></Button></div>)}{!setup.announcements.length ? <AnnouncementList announcements={[]} empty="No announcements created yet." /> : null}</div><RecordDialog open={item !== undefined} onOpenChange={(open) => { if (!open) setItem(undefined); }} title={item ? "Edit announcement" : "Create announcement"} description={setup.isAdmin ? "Published announcements are visible only to their selected audience." : "Teachers may publish only to sections they are assigned to."}><AnnouncementFormEditor key={item?.id ?? "new"} setup={setup} item={item ?? null} submit={(values) => save.mutate(values)} pending={save.isPending} /></RecordDialog></section>;
+  return <section className="space-y-5"><div className="flex justify-end"><Button onClick={() => setItem(null)}><Plus className="size-4" />Create announcement</Button></div><div className="space-y-3">{setup.announcements.map((announcement) => <div key={announcement.id} className="flex items-start gap-2"><div className="min-w-0 flex-1"><AnnouncementList announcements={[announcement]} /></div><div className="flex shrink-0 gap-1"><Button size="sm" variant="ghost" aria-label="Edit announcement" onClick={() => setItem(announcement)}><Pencil className="size-4" /></Button><ConfirmationDialog trigger={<Button size="sm" variant="ghost" aria-label="Delete announcement" className="text-destructive"><Trash2 className="size-4" /></Button>} title="Delete announcement" description="This permanently deletes the announcement and removes it from dashboards. This cannot be undone." confirmLabel="Delete announcement" destructive onConfirm={() => remove.mutate(announcement.id)} /></div></div>)}{!setup.announcements.length ? <AnnouncementList announcements={[]} empty="No announcements created yet." /> : null}</div><RecordDialog open={item !== undefined} onOpenChange={(open) => { if (!open) setItem(undefined); }} title={item ? "Edit announcement" : "Create announcement"} description={setup.isAdmin ? "Published announcements are visible only to their selected audience." : "Teachers may publish only to sections they are assigned to."}><AnnouncementFormEditor key={item?.id ?? "new"} setup={setup} item={item ?? null} submit={(values) => save.mutate(values)} pending={save.isPending} /></RecordDialog></section>;
 }
