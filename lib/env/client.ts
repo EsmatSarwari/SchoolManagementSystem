@@ -8,6 +8,7 @@ const schema = z.object({
 const environment = {
   NEXT_PUBLIC_SUPABASE_URL: process.env.NEXT_PUBLIC_SUPABASE_URL,
   NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY,
+  NEXT_PUBLIC_SITE_URL: process.env.NEXT_PUBLIC_SITE_URL,
 };
 
 export function isSupabaseConfigured() {
@@ -16,4 +17,9 @@ export function isSupabaseConfigured() {
 
 export function getPublicEnvironment() {
   return schema.parse(environment);
+}
+
+export function getSiteUrl(fallbackOrigin: string) {
+  const configuredSiteUrl = z.url().safeParse(environment.NEXT_PUBLIC_SITE_URL);
+  return configuredSiteUrl.success ? new URL(configuredSiteUrl.data).origin : fallbackOrigin;
 }

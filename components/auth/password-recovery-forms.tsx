@@ -10,7 +10,8 @@ import { z } from "zod";
 import { FormField } from "@/components/shared/form-field";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { isSupabaseConfigured } from "@/lib/env/client";
+import { getSiteUrl, isSupabaseConfigured } from "@/lib/env/client";
+import { getPasswordRecoveryRedirectUrl } from "@/lib/auth/password-recovery";
 import { createClient } from "@/lib/supabase/browser";
 
 const emailSchema = z.object({ email: z.email("Enter a valid email address.") });
@@ -33,10 +34,14 @@ export function PasswordRecoveryRequestForm() {
   async function onSubmit(values: EmailValues) {
     if (!configured) { toast.error("Authentication is not configured yet."); return; }
 
-    const redirectTo = new URL("/auth/callback?next=/reset-password", window.location.origin).toString();
-    const { error } = await createClient().auth.resetPasswordForEmail(values.email, { redirectTo });
-    if (error) { toast.error("We could not send the reset email. Please try again later."); return; }
-    setSubmitted(true);
+    try {
+      const redirectTo = getPasswordRecoveryRedirectUrl(getSiteUrl(window.location.origin));
+      const { error } = await createClient().auth.resetPasswordForEmail(values.email, { redirectTo });
+      if (error) { toast.error("We could not send the reset email. Please try again later."); return; }
+      setSubmitted(true);
+    } catch {
+      toast.error("We could not send the reset email. Check your connection and try again.");
+    }
   }
 
   if (submitted) {
@@ -54,12 +59,19 @@ export function PasswordUpdateForm() {
   async function onSubmit(values: PasswordValues) {
     if (!configured) { toast.error("Authentication is not configured yet."); return; }
 
-    const supabase = createClient();
-    const { error } = await supabase.auth.updateUser({ password: values.password });
-    if (error) { toast.error("We could not update your password. Request a new link and try again."); return; }
-    await supabase.auth.signOut();
-    router.replace("/login?message=password_updated");
-    router.refresh();
+    try {
+      const supabase = createClient();
+      const { data: { user }, error: sessionError } = await supabase.auth.getUser();
+      if (sessionError || !user) { toast.error("Your password-reset session has expired. Request a new link and try again."); return; }
+
+      const { error } = await supabase.auth.updateUser({ password: values.password });
+      if (error) { toast.error("We could not update your password. Request a new link and try again."); return; }
+      await supabase.auth.signOut();
+      router.replace("/login?message=password_updated");
+      router.refresh();
+    } catch {
+      toast.error("We could not update your password. Check your connection and try again.");
+    }
   }
 
   return <form className="space-y-5" onSubmit={form.handleSubmit(onSubmit)} noValidate><FormField id="password" label="New password" error={form.formState.errors.password?.message} required><Input id="password" type="password" autoComplete="new-password" aria-describedby={form.formState.errors.password ? "password-error" : undefined} {...form.register("password")} /></FormField><FormField id="confirm-password" label="Confirm new password" error={form.formState.errors.confirmPassword?.message} required><Input id="confirm-password" type="password" autoComplete="new-password" aria-describedby={form.formState.errors.confirmPassword ? "confirm-password-error" : undefined} {...form.register("confirmPassword")} /></FormField><Button className="w-full" type="submit" disabled={form.formState.isSubmitting || !configured}>{form.formState.isSubmitting ? "Saving password…" : configured ? "Save new password" : "Authentication not configured"}</Button></form>;

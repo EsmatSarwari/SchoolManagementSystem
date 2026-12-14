@@ -8,7 +8,7 @@
     "start": "next start",
     "lint": "eslint app components lib scripts tests next.config.ts proxy.ts playwright.config.ts",
     "typecheck": "tsc --noEmit",
-    "test": "tsx --test tests/admin/*.test.ts tests/attendance/*.test.ts tests/academics/*.test.ts tests/results/*.test.ts tests/announcements/*.test.ts tests/fees/*.test.ts tests/release/*.test.ts",
+    "test": "tsx --test tests/admin/*.test.ts tests/attendance/*.test.ts tests/academics/*.test.ts tests/auth/*.test.ts tests/results/*.test.ts tests/announcements/*.test.ts tests/fees/*.test.ts tests/release/*.test.ts",
     "test:e2e": "playwright test",
     "bootstrap:admin": "tsx scripts/bootstrap-admin.ts"
   },
