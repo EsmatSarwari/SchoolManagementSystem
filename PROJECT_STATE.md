@@ -6,20 +6,22 @@ Source release candidate complete. **Do not deploy to production yet.** Release 
 
 ## Current phase
 
-- Current phase: Announcement permanent deletion is implemented on `main` and awaiting push.
-- Last completed prompt: add a permanent Delete action to each manageable announcement and remove it from dashboard data.
-- In progress: push the verified commits directly from `main`. Live browser E2E, accessibility, responsive visual, backup/restore, and deployment verification remain pending.
+- Current phase: Announcement deletion fallback is implemented and awaiting push on `main`.
+- Last completed prompt: repair announcement deletion when the live database is missing its deletion RPC.
+- In progress: push the verified fix directly from `main`. Live browser E2E, accessibility, responsive visual, backup/restore, and deployment verification remain pending.
 
 ## Branch and release commits
 
 - Current branch: `main`
-- Current feature commits: `0c4d499` (`fix: harden password recovery callback`), `bac0daa` (`feat: add permanent announcement deletion`), and `099ab82` (`fix: make announcement delete action visible`).
+- Current feature commits: `0c4d499` (`fix: harden password recovery callback`), `bac0daa` (`feat: add permanent announcement deletion`), `099ab82` (`fix: make announcement delete action visible`), and `6d29c8a` (`fix: handle missing announcement delete rpc`).
 - Last code merge: `d217248` (`Merge pull request #15 from ShoaibShuja/feat/dashboard-visual-refresh`)
 - Previous feature commit: `4104219` (`feat: add persistent dark mode`)
 - Release code baseline: `2b3d21c` (`chore: update release dependencies`)
 - Handover documentation: `b41e7a9` and `c7fc8e1`.
 
 ## Latest important changes
+
+- Announcement deletion compatibility repair: a read-only live Supabase check on 2026-12-14 confirmed that the configured project does not yet expose `public.delete_announcement`, returning `PGRST202`. When that specific missing-function response occurs, the server now performs the same admin/teacher ownership checks and permanently deletes through the server-only service client. The migration remains in source for database-level enforcement once it is applied; this fallback restores the deployed delete action without exposing privileged credentials.
 
 - Announcement permanent deletion: each admin/teacher-managed announcement now has a confirmation-protected Delete button. Migration `20261214001800_add_announcement_deletion.sql` adds an authorization-checked RPC: administrators may delete any announcement and teachers only their own. The database cascade removes audience links, and server path revalidation removes the deleted announcement from admin, teacher, student, and parent dashboard/list views.
 
