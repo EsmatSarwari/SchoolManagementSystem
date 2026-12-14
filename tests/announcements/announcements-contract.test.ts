@@ -37,4 +37,5 @@ test("announcement deletion is permanently scoped and refreshes announcement das
   assert.match(route, /revalidatePath\(path\)/);
   assert.match(management, /Delete announcement/);
   assert.match(management, /permanently deletes the announcement/);
+  assert.match(management, /<Trash2 className="size-4" \/>Delete/);
 });
