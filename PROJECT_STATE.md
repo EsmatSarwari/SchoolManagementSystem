@@ -13,7 +13,7 @@ Source release candidate complete. **Do not deploy to production yet.** Release 
 ## Branch and release commits
 
 - Current branch: `main`
-- Current feature commits: `0c4d499` (`fix: harden password recovery callback`) and `bac0daa` (`feat: add permanent announcement deletion`).
+- Current feature commits: `0c4d499` (`fix: harden password recovery callback`), `bac0daa` (`feat: add permanent announcement deletion`), and `099ab82` (`fix: make announcement delete action visible`).
 - Last code merge: `d217248` (`Merge pull request #15 from ShoaibShuja/feat/dashboard-visual-refresh`)
 - Previous feature commit: `4104219` (`feat: add persistent dark mode`)
 - Release code baseline: `2b3d21c` (`chore: update release dependencies`)
