@@ -85,7 +85,7 @@ The optional `supabase/seed.sql` file is for demonstrations, development, previe
 2. Connect the repository to Vercel. The included `vercel.json` uses `npm ci` and `npm run build`.
 3. Connect Preview to the non-production Supabase project and Production to the production Supabase project. Create a fresh production build after changing any `NEXT_PUBLIC_*` value.
 4. Add the environment variables separately to Preview and Production.
-5. In Supabase Auth, add `https://your-domain/auth/callback` and the corresponding Preview callback URLs. Set the Production Site URL to the final HTTPS domain.
+5. In Supabase **Authentication → URL Configuration**, set the Production **Site URL** exactly to `https://jahan-school.vercel.app` and add `https://jahan-school.vercel.app/auth/callback` under **Redirect URLs**. Add the corresponding Preview callback URLs separately. Save the settings before testing password recovery.
 6. Add the custom domain in Vercel, verify DNS, then confirm the same domain in Supabase Auth.
 7. Enable backups/PITR if offered by the Supabase plan. Configure Vercel Firewall rate limits for `/api/admin/accounts`.
 8. Complete the smoke test in the handover checklist before announcing the release.
@@ -94,7 +94,11 @@ The application allows `'unsafe-eval'` only while running in development because
 
 ## Reset a forgotten password
 
-On the sign-in page, select **Forgot password?**, enter the school-account email address, and use the secure link sent by Supabase Auth to choose a new password. The page always shows the same confirmation message so it does not reveal whether an email has an account. The reset link opens `/auth/callback`, which must remain listed in Supabase Auth redirect URLs for every local, Preview, and Production origin. The user is signed out after changing their password and must sign in again.
+On the sign-in page, select **Forgot password?**, enter the school-account email address, and use the secure link sent by Supabase Auth to choose a new password. The page always shows the same confirmation message so it does not reveal whether an email has an account. The reset request uses the canonical `NEXT_PUBLIC_SITE_URL` and always sends the user to `/auth/callback?next=/reset-password`; it does not depend on an alternate browser hostname.
+
+The callback exchanges the single-use recovery code, writes the Supabase session cookies onto its redirect response, and opens the reset page. Invalid, expired, missing, or unavailable recovery sessions return users to the reset-request page with a clear explanation. After a successful password change, users are signed out and shown a confirmation on the sign-in page.
+
+Supabase does not expose the Site URL or Redirect URL allow-list through its public Auth settings endpoint. An owner must verify these dashboard settings manually: **Authentication → URL Configuration → Site URL** must be `https://jahan-school.vercel.app`, and **Redirect URLs** must include `https://jahan-school.vercel.app/auth/callback`. A reset email generated before correcting those settings may retain the old destination, so request a fresh email after saving.
 
 ## Admin manual
 
@@ -108,6 +112,8 @@ On the sign-in page, select **Forgot password?**, enter the school-account email
 ### Create announcements
 
 Choose **Announcements**, select a draft, published, or archived status, then choose the audience. Administrators can select all users, a role, a class, a section, or an academic year. Teachers can select only sections assigned to them. For a targeted announcement, select at least one target; on a computer, hold Ctrl (or Command on Mac) to select more than one. A published announcement needs a publish date, and its expiry date must be later if supplied.
+
+Each announcement you are authorized to manage has a trash button. Confirming **Delete announcement** permanently removes it, including its audience links, and it no longer appears in dashboards or announcement lists. Administrators can delete any announcement; teachers can delete only announcements they created.
 
 ### Find students
 
@@ -164,17 +170,20 @@ Create one active academic year with valid start/end dates, then its terms, clas
 
 Create staff/student records first. Link a Supabase Auth account only when portal access is needed and choose the appropriate fixed role. A parent account must be linked to the correct child by an administrator. Deactivate records instead of deleting historical academic or financial evidence.
 
-## Delete a student or teacher record
-
-On **Admin → Students** or **Admin → Teachers**, use the trash icon in that person's row and confirm the deletion. Deletion permanently removes a newly created record and, for a student, its enrollment and unlinked guardian contact. The system refuses deletion when the person has a login account or protected history: student attendance, grades, or fees; and teacher assignments or timetable entries. In those cases, use the status control to deactivate the record instead.
-
 ## Exams, results, and report cards
 
 This feature is intentionally unavailable right now: its navigation entries and dashboard links are removed, its page files are stored as `page.disabled.tsx` so Next.js cannot create the old routes, and its APIs return no usable feature. The code and database schema are preserved. To restore it later, rename each preserved `page.disabled.tsx` file to `page.tsx` and set `resultsFeatureEnabled` to `true` in `lib/features/results.ts`, then run the normal checks before publishing it to users.
 
 ## Manage fees
 
-Fee records are manual bookkeeping, not online payments. An administrator first creates a fee type, then selects a student, fee type, academic year, amount, and due date to add a fee. The usual amount is filled in after choosing the fee type; terms shown belong only to the selected academic year. To record a payment, select the outstanding balance, confirm the received amount and date, and enter the school receipt number. The system calculates unpaid, partially paid, paid, or overdue status. Payment history is append-only and the system rejects overpayments. Students and parents can only view authorized fee records.
+Fee records are manual bookkeeping, not online payments. Admins use four short sections:
+
+1. **Fee types:** add, edit, or delete reusable names such as Monthly Fee, Admission Fee, or Exam Fee. A type that is already used by a fee record is protected from deletion.
+2. **Add fee:** select a student (their current class is shown when available), fee type, academic year, amount, and due date.
+3. **Record payment:** select a student, choose one outstanding fee, enter the amount/date/method, and save. A receipt reference is created automatically.
+4. **Fees records:** search by student, class, or fee type and filter by payment status. The table shows total, paid, remaining balance, due date, and status.
+
+The system calculates unpaid, partially paid, paid, or overdue status. Payment history is append-only and the database rejects overpayments. Students and parents can only view authorized fee records.
 
 ## Back up data and apply migrations
 

@@ -6,14 +6,14 @@ Source release candidate complete. **Do not deploy to production yet.** Release 
 
 ## Current phase
 
-- Current phase: attendance reporting display repair is complete in source and requires browser verification in a disposable Supabase project.
-- Last completed prompt: show current attendance correctly on the operational reports page.
-- In progress: validate the announcement workflow against a disposable Supabase project. Live Supabase, browser E2E, accessibility, responsive visual, backup/restore, and deployment verification remain pending.
+- Current phase: Announcement permanent deletion is implemented on `main` and awaiting push.
+- Last completed prompt: add a permanent Delete action to each manageable announcement and remove it from dashboard data.
+- In progress: push the verified commits directly from `main`. Live browser E2E, accessibility, responsive visual, backup/restore, and deployment verification remain pending.
 
 ## Branch and release commits
 
-- Current branch: `codex/fix-reports-attendance-display`
-- Current feature commit: `a6bead1` (`fix: repair fee management workflow`).
+- Current branch: `main`
+- Current feature commits: `0c4d499` (`fix: harden password recovery callback`) and `bac0daa` (`feat: add permanent announcement deletion`).
 - Last code merge: `d217248` (`Merge pull request #15 from ShoaibShuja/feat/dashboard-visual-refresh`)
 - Previous feature commit: `4104219` (`feat: add persistent dark mode`)
 - Release code baseline: `2b3d21c` (`chore: update release dependencies`)
@@ -21,7 +21,13 @@ Source release candidate complete. **Do not deploy to production yet.** Release 
 
 ## Latest important changes
 
-- Admin record deletion: Students and teachers now have a confirmation-protected Delete action in their respective admin tables. A forward-only migration adds administrator-only deletion workflows. They remove records created in error while retaining security and history: student deletion is blocked for login accounts and attendance, grade, or fee history; teacher deletion is blocked for login accounts, assignments, or timetable history. The interface directs administrators to deactivate protected records instead.
+- Announcement permanent deletion: each admin/teacher-managed announcement now has a confirmation-protected Delete button. Migration `20261214001800_add_announcement_deletion.sql` adds an authorization-checked RPC: administrators may delete any announcement and teachers only their own. The database cascade removes audience links, and server path revalidation removes the deleted announcement from admin, teacher, student, and parent dashboard/list views.
+
+- Admin record deletion removed: Student and teacher deletion is no longer available. The UI, DELETE routes, data-access functions, tests, migration runbook, and database RPC permissions are removed or revoked by migration `20261212001700_remove_record_deletion_functions.sql`. Existing school records are not changed; Add, Edit, Activate, and Deactivate remain available.
+
+- Fees workflow repair: confirmed the configured Supabase project has the expected fee columns, relationships, 50 students, a current academic year, and populated fee records/payments. The actual failure was application validation: `z.uuid()` rejected the project's PostgreSQL-compatible legacy UUIDs (version nibble `0`) before any fee-type, fee-record, or payment request reached Supabase. Fees now use the same safe structural UUID validation already applied to the Admin, Attendance, and Announcements repairs. Validation messages identify the invalid field rather than hiding every issue behind one generic error. The admin page is reduced to four focused sections: searchable/filterable records table, Add Fee with student class, student-first payment entry with method and generated receipt, and editable/deletable fee types. Existing database constraints/RPCs continue to enforce ownership, balances, unique receipts, and payment-status updates. No migration or data change is required.
+
+- Password recovery hardening: reset requests now use the canonical `NEXT_PUBLIC_SITE_URL`, targeting `https://jahan-school.vercel.app/auth/callback?next=/reset-password` in Production rather than an arbitrary browser origin. The callback now writes Supabase session cookies to its redirect response, which ensures the reset page receives the verified recovery session. Invalid, expired, missing, or unavailable recovery links now return a clear reset-request message; successful updates show a sign-in confirmation. The Supabase dashboard settings remain owner-controlled and must be verified manually because the public Auth settings endpoint does not return the Site URL or Redirect URL allow-list.
 
 - Attendance reports repair: Admin → Reports now displays the current Kabul school day&apos;s attendance totals (marked, present, absent, late, and rate) and the first ten matching student records. The existing attendance page remains the place for filtering and corrections.
 
@@ -62,13 +68,17 @@ Excluded features remain excluded: online payments, library, transport, hostel, 
 
 ## Migration status
 
-- Source migrations: present and ordered from `20260802000100_create_school_schema.sql` through `20261108001400_secure_fee_type_workflow.sql`. Storage buckets and policies belong exclusively to migration `20260802000400_create_private_storage_policies.sql`; `20260804001100_harden_privileged_workflows.sql` contains only fee and announcement workflow hardening.
-- Live status: unverified. Apply all 14 migrations only in timestamp order; never edit an applied migration.
+- Source migrations: present and ordered from `20260802000100_create_school_schema.sql` through `20261214001800_add_announcement_deletion.sql`. Storage buckets and policies belong exclusively to migration `20260802000400_create_private_storage_policies.sql`; `20260804001100_harden_privileged_workflows.sql` contains only fee and announcement workflow hardening.
+- Live status: schema compatibility was read-only verified on 2026-12-11 for fee tables, relations, and workflow columns. No database migration is required for the Fees repair; never edit an applied migration.
 - pgTAP gates: `supabase/tests/database_foundation.test.sql` and `supabase/tests/production_hardening.test.sql`; execution requires a linked disposable Supabase database.
 
-## Test status, latest 2026-12-11
+## Test status, latest 2026-12-14
+
+- Announcement deletion checks on 2026-12-14: `npm run lint`, `npm run typecheck`, and `git diff --check` passed. `npm run test` could not start because the host Node runtime returned `ENOMEM` from `uv_os_get_passwd`. `npm run build` reached the production build but could not fetch the existing Google-hosted Geist fonts in this network-restricted environment. Live migration application and role/browser verification remain pending a disposable Supabase project.
 
 - Admin record deletion checks on 2026-12-11: `npm run lint`, `npm run typecheck`, and `git diff --check` passed. `npm run test` could not start because the host Node runtime returned `ENOMEM` from `uv_os_get_passwd`. `npm run build` could not fetch the existing Google-hosted Geist fonts in this network-restricted environment. Migration application and browser role-workflow checks remain pending in a disposable Supabase project.
+
+- Fees repair checks on 2026-12-11: `npm run lint`, `npm run typecheck`, `git diff --check`, and a read-only live Supabase schema/relation compatibility probe passed. `npm run test` could not start because the host Node runtime returned `ENOMEM` from `uv_os_get_passwd`; `npm run build` reached compilation but could not fetch the existing Google-hosted Geist fonts in this network-restricted environment. No database data was created, changed, or deleted during the investigation.
 
 - Announcement workflow repair checks on 2026-11-08: `npm run lint`, `npm run typecheck`, and `git diff --check` passed. `npm run test` could not start because the host Node runtime returned `ENOMEM` from `uv_os_get_passwd`. `npm run build` reached the production build but could not fetch the existing Google-hosted Geist fonts in this network-restricted environment. Browser role-workflow checks remain pending a disposable Supabase project.
 
