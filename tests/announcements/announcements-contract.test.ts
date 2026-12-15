@@ -24,11 +24,12 @@ test("announcement migration scopes teachers and hides unpublished or expired up
   assert.match(helpers, /p\.profile_id = \(select auth\.uid\(\)\)/);
 });
 test("email delivery remains optional and non-blocking", async () => { const email = await readFile(new URL("../../lib/announcements/email.ts", import.meta.url), "utf8"); assert.match(email, /RESEND_API_KEY/); assert.match(email, /reason: "disabled"/); assert.match(email, /attempted: false/); });
-test("announcement deletion is permanently scoped and refreshes announcement dashboards", async () => {
-  const [migration, route, management] = await Promise.all([
+test("announcement deletion preserves Create/Edit and has an authorized missing-RPC fallback", async () => {
+  const [migration, route, management, data] = await Promise.all([
     readFile(new URL("../../supabase/migrations/20261214001800_add_announcement_deletion.sql", import.meta.url), "utf8"),
     readFile(new URL("../../app/api/announcements/route.ts", import.meta.url), "utf8"),
     readFile(new URL("../../components/announcements/announcement-management.tsx", import.meta.url), "utf8"),
+    readFile(new URL("../../lib/announcements/data.ts", import.meta.url), "utf8"),
   ]);
   assert.match(migration, /private\.can_manage_announcement\(requested_announcement_id\)/);
   assert.match(migration, /delete from public\.announcements/);
@@ -38,7 +39,8 @@ test("announcement deletion is permanently scoped and refreshes announcement das
   assert.match(management, /Delete announcement/);
   assert.match(management, /permanently deletes the announcement/);
   assert.match(management, /<Trash2 className="size-4" \/>Delete/);
-  const data = await readFile(new URL("../../lib/announcements/data.ts", import.meta.url), "utf8");
+  assert.match(management, /Create announcement/);
+  assert.match(management, />Edit</);
   assert.match(data, /rpcError\.code !== "PGRST202"/);
   assert.match(data, /createAdminClient\(\)/);
   assert.match(data, /announcement\.author_id !== profile\.id/);

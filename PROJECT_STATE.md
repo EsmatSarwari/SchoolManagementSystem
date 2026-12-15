@@ -6,9 +6,9 @@ Source release candidate complete. **Do not deploy to production yet.** Release 
 
 ## Current phase
 
-- Current phase: Announcement deletion fallback is implemented and awaiting push on `main`.
-- Last completed prompt: repair announcement deletion when the live database is missing its deletion RPC.
-- In progress: push the verified fix directly from `main`. Live browser E2E, accessibility, responsive visual, backup/restore, and deployment verification remain pending.
+- Current phase: Announcement Create, Edit, and Delete workflow is restored and verified in source on `main`.
+- Last completed prompt: restore the complete Announcement Create, Edit, and Delete workflow after discarding incomplete local removal work.
+- In progress: push the restoration verification updates directly from `main`. Live browser E2E, accessibility, responsive visual, backup/restore, and deployment verification remain pending.
 
 ## Branch and release commits
 
@@ -74,7 +74,9 @@ Excluded features remain excluded: online payments, library, transport, hostel, 
 - Live status: schema compatibility was read-only verified on 2026-12-11 for fee tables, relations, and workflow columns. No database migration is required for the Fees repair; never edit an applied migration.
 - pgTAP gates: `supabase/tests/database_foundation.test.sql` and `supabase/tests/production_hardening.test.sql`; execution requires a linked disposable Supabase database.
 
-## Test status, latest 2026-12-14
+## Test status, latest 2026-12-15
+
+- Announcement workflow restoration checks on 2026-12-15: a fetch/compare confirmed GitHub `main` retained Create, Edit, Delete, its confirmation dialog, role checks, and the `PGRST202` fallback; the only incomplete local edits removed that feature and added an untracked disabling migration. Those edits were discarded before staging, so no database mutation or migration application occurred. `npm run lint`, `npm run typecheck`, and `git diff --check` passed. A non-mutating live Supabase probe confirmed the deletion RPC is absent (`PGRST202`), which the restored fallback handles. `npm run test` could not start because the host Node runtime returned `ENOMEM` from `uv_os_get_passwd`; `npm run build` is blocked fetching the existing Google-hosted Geist fonts in this network-restricted environment.
 
 - Announcement deletion checks on 2026-12-14: `npm run lint`, `npm run typecheck`, and `git diff --check` passed. `npm run test` could not start because the host Node runtime returned `ENOMEM` from `uv_os_get_passwd`. `npm run build` reached the production build but could not fetch the existing Google-hosted Geist fonts in this network-restricted environment. Live migration application and role/browser verification remain pending a disposable Supabase project.
 
